@@ -5,6 +5,7 @@ Authors: Zhangir Azerbayev, Adam Topaz, Eric Wieser
 -/
 module
 
+public import Mathlib.Algebra.DualNumber
 public import Mathlib.LinearAlgebra.Alternating.Curry
 public import Mathlib.LinearAlgebra.CliffordAlgebra.Basic
 public import Mathlib.Order.Hom.PowersetCard
@@ -549,34 +550,37 @@ lemma map_injective_field {f : E →ₗ[K] F} (hf : LinearMap.ker f = ⊥) :
 
 section self
 
-lemma ι_mul_ι_ring (a b : R) : ι R a * ι R b = 0 := by
-  trans a • ι R (1 : R) * b • ι R (1 : R)
-  · simp [← map_smul, smul_eq_mul, mul_one]
-  · rw [smul_mul_smul_comm, ι_sq_zero, smul_zero]
+/-! ### The exterior algebra of ring itself isomorphic to the dual numbers -/
 
-lemma eq_algebraMap_add_ι (t : ExteriorAlgebra R R) :
-    t = algebraMap R _ (algebraMapInv t) + ι R (ιInv t) := by
-  induction t using ExteriorAlgebra.induction with
-  | algebraMap r => simp
-  | ι x => simp
-  | add a b ha hb =>
-    nth_rw 1 [ha, hb]
-    simp [map_add, ← add_assoc, ← add_comm ((ι R) (ιInv a))]
-  | mul a b ha hb =>
-    obtain ⟨α, x, rfl⟩ : ∃ α x, a = algebraMap R _ α + ι R x := ⟨_, _, ha⟩
-    obtain ⟨β, y, rfl⟩ : ∃ β y, b = algebraMap R _ β + ι R y := ⟨_, _, hb⟩
-    rw [add_mul, mul_add, mul_add, ι_mul_ι_ring, add_zero, ← map_mul,
-      ← Algebra.smul_def α (ι R y), ← Algebra.commutes β (ι R x), ← Algebra.smul_def β (ι R x)]
-    simp [add_assoc, -map_mul, ← map_smul]
+open scoped DualNumber
 
-variable (R) in
-/-- The exterior algebra of the base ring is a free module of rank two, with basis `1, ι 1`. -/
-@[simps! apply symm_apply toLinearMap]
-noncomputable def prodRingEquiv : (R × R) ≃ₗ[R] ExteriorAlgebra R R where
-  __ := LinearMap.coprod (Algebra.linearMap R (ExteriorAlgebra R R)) (ι R)
-  invFun := algebraMapInv.toLinearMap.prod ιInv
-  left_inv x := by simp
-  right_inv x := by simp [← eq_algebraMap_add_ι x]
+open DualNumber TrivSqZeroExt
+
+variable {R : Type*} [CommRing R]
+
+theorem ι_mul_ι (r₁ r₂ : R) : ι R r₁ * ι R r₂ = 0 := by
+  rw [← mul_one r₁, ← mul_one r₂, ← smul_eq_mul r₁, ← smul_eq_mul r₂, map_smul, map_smul,
+    smul_mul_smul_comm, ExteriorAlgebra.ι_sq_zero, smul_zero]
+
+/-- The clifford algebra over a 1-dimensional vector space with 0 quadratic form is isomorphic to
+the dual numbers. -/
+protected def selfEquiv : ExteriorAlgebra R R ≃ₐ[R] R[ε] :=
+  AlgEquiv.ofAlgHom
+    (ExteriorAlgebra.lift R ⟨inrHom R _, fun m => by simp⟩)
+    (DualNumber.lift ⟨
+      (Algebra.ofId _ _, ι (R := R) 1),
+      ι_mul_ι (1 : R) 1,
+      fun _ => (Algebra.commutes _ _).symm⟩)
+    (by ext : 1; simp) (by ext : 2; simp)
+
+@[simp]
+theorem equiv_ι (r : R) : ExteriorAlgebra.selfEquiv (ι R r) = r • ε := by
+  dsimp [ExteriorAlgebra.selfEquiv, AlgEquiv.ofAlgHom]
+  exact (lift_ι_apply _ _ _ r).trans (inr_eq_smul_eps _)
+
+@[simp]
+theorem equiv_symm_eps : ExteriorAlgebra.selfEquiv.symm (ε : R[ε]) = ι R 1 := by
+  simp [AlgEquiv.symm_apply_eq]
 
 end self
 
